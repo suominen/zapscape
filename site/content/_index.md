@@ -3,7 +3,7 @@ title: "Zapscape — KVM guest-to-host escape"
 description: "Linux kernel KVM/x86 shadow-MMU root-invalidation flaw (CVE-2026-64561, Zapscape) — guest-to-host escape / local root — distro patch status tracker"
 layout: "single"
 date: 2026-08-07
-lastmod: 2026-09-15
+lastmod: 2026-09-27
 cover:
   image: "zapscape-tracker.png"
   alt: "Zapscape — Linux KVM/x86 shadow-MMU guest-to-host escape tracker"
@@ -253,8 +253,9 @@ case. **All of RHEL 8, 9, and 10 are fixed:** Red Hat shipped
 companion **RHSA-2026:45116** (`kernel-rt`), **RHSA-2026:45192** (RHEL 9
 kernel, `5.14.0-687.30.1.el9_8`), and **RHSA-2026:45114** (RHEL 10
 kernel, `6.12.0-211.39.1.el10_2`), all dated 2026-07-24 (RHEL 6/7 are Not
-affected, predating the v5.9 invariant). RHEL 9's niche `kernel-rt`
-variant (no row here) remains Affected with no RHSA yet. Red Hat has
+affected, predating the v5.9 invariant). On RHEL 9 and 10 the
+real-time `kernel-rt` is fixed by the same advisories as the kernel.
+Red Hat has
 also fixed several narrower EUS/TUS/E4S streams Rocky does not rebuild —
 RHEL 10.0 EUS (RHSA-2026:49030, `6.12.0-55.94.1.el10_0`), RHEL 8.8
 TUS/E4S (RHSA-2026:47869, `4.18.0-477.156.1.el8_8`), RHEL 9.4 E4S
@@ -445,13 +446,15 @@ readers never need it.
 {{< details summary="Full verification log" >}}
 #### Upstream
 
-- The fix is `2abd5287f083` (*KVM: x86: Check for invalid/obsolete root
-  \*after\* making MMU pages available*, Sean Christopherson, authored
-  2026-07-13), first released in **v7.2-rc5** (tag date 2026-07-26,
-  confirmed via `git describe --contains` → `v7.2-rc5~34^2~6` against
-  `~/src/linux/stable`). It reorders `is_page_fault_stale()` to after
-  `make_mmu_pages_available()` in `direct_page_fault()` and
-  `FNAME(page_fault)`.
+- **The fix** (via `~/src/linux/stable`):
+  - `2abd5287f083` (*KVM: x86: Check for invalid/obsolete root
+    \*after\* making MMU pages available*, Sean Christopherson, authored
+    2026-07-13).
+  - First released in **v7.2-rc5** (tag date 2026-07-26; `git describe
+    --contains` → `v7.2-rc5~34^2~6`).
+  - It reorders `is_page_fault_stale()` to after
+    `make_mmu_pages_available()` in `direct_page_fault()` and
+    `FNAME(page_fault)`.
 - The bug became exploitable with `f95eec9bed76` (*Don't put invalid SPs
   back on the list of active pages*) in **v5.9**; the commit's own note
   traces the underlying zapped-root reuse to `2e53d63acba7` (2008).
@@ -461,29 +464,34 @@ readers never need it.
   `5.9:…:5.15.218`, `6.1.183`, `6.6.148`, `6.12.101`, `6.18.42`, `7.1.6`,
   and `7.2-rc5` — **no 5.10.y pair**.
 - **Stable backports** (confirmed by subject grep against
-  `~/src/linux/stable`): present in `linux-7.1.y` (`bce0d3c26e2c`),
-  `linux-6.18.y` (`f3477a6a4164`), `linux-6.12.y` (`0026dbb7de8e`), and
-  `linux-6.6.y` (`35e77467610c`), all tagged 2026-08-03; in
-  `linux-6.1.y` (`65c4f7a1028c`), first in tag `v6.1.183` (tag date
-  2026-08-19); and in `linux-5.15.y` (`62ef67af1878`), first in tag
-  `v5.15.218` (tag date 2026-08-27). `linux-5.10.y` returned no match at
-  archival (2026-09-15); `is_page_fault_stale` is absent from its MMU
-  sources, so a fix there needs adaptation. 7.0.y is EOL at 7.0.14
-  (2026-06-27) without the fix; 7.1.y is now EOL too, at 7.1.13 (tag date
-  2026-09-02), already fixed.
+  `~/src/linux/stable`):
+  - `linux-7.1.y` (`bce0d3c26e2c`), tagged 2026-08-03.
+  - `linux-6.18.y` (`f3477a6a4164`), tagged 2026-08-03.
+  - `linux-6.12.y` (`0026dbb7de8e`), tagged 2026-08-03.
+  - `linux-6.6.y` (`35e77467610c`), tagged 2026-08-03.
+  - `linux-6.1.y` (`65c4f7a1028c`), first in tag `v6.1.183` (tag date
+    2026-08-19).
+  - `linux-5.15.y` (`62ef67af1878`), first in tag `v5.15.218` (tag date
+    2026-08-27).
+  - `linux-5.10.y` returned no match at archival (2026-09-15);
+    `is_page_fault_stale` is absent from its MMU sources, so a fix there
+    needs adaptation.
+  - 7.1.y is EOL at 7.1.13 (tag date 2026-09-02), already fixed.
+  - 7.0.y is EOL at 7.0.14 (2026-06-27) without the fix.
 
 #### Scoring
 
-- Red Hat rates it **CVSSv3 7.0 Moderate**
-  (CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H, CWE-825; via the Red Hat
-  security data API, marked `verified`). CVE-2026-64561 is assigned by the
-  kernel CNA, not Red Hat. **NVD** published the record 2026-08-04; it now
-  carries the kernel CNA's own CVSS:3.1 score, 8.8 High
-  (AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H) — via
-  `services.nvd.nist.gov/rest/json/cves/2.0`, `sourceIdentifier` matching
-  the kernel CNA and `vulnStatus: Received` (not yet NVD-analyzed), so this
-  is the submitter's score, not an independent NVD rating. EPSS 0.35 %
-  (28th percentile, via api.first.org). Not in CISA KEV.
+- **Red Hat** (via the Red Hat security data API, marked `verified`):
+  **CVSSv3 7.0 Moderate** (CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H),
+  CWE-825. CVE-2026-64561 is assigned by the kernel CNA, not Red Hat.
+- **NVD** (via `services.nvd.nist.gov/rest/json/cves/2.0`):
+  - Published the record 2026-08-04.
+  - It carries the kernel CNA's own CVSS:3.1 score, 8.8 High
+    (AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H).
+  - `sourceIdentifier` matches the kernel CNA and `vulnStatus` is
+    `Received` (not yet NVD-analyzed), so this is the submitter's score,
+    not an independent NVD rating.
+- EPSS 0.35 % (28th percentile, via api.first.org). Not in CISA KEV.
 
 #### Distributions
 
@@ -500,17 +508,20 @@ readers never need it.
   - oldstable/bookworm opt-in `linux-6.12` — new source package, first
     published straight to `bookworm-security` at `6.12.101-1~deb12u1`
     (madison lists it as `new`; snapshot.debian.org `first_seen`
-    2026-08-15), already carrying the fix, now confirmed under
-    **DLA-4745-1** — fixed.
+    2026-08-15), already carrying the fix — fixed.
+  - The bookworm opt-in's fix is confirmed under **DLA-4745-1**.
   - LTS/bullseye default and opt-in `linux-6.1` — both packages have
     dropped out of the security tracker's `releases` map and out of
-    unfiltered `madison` entirely; confirmed via the Debian LTS wiki
-    schedule (bullseye's LTS ran 2024-08-15 – 2026-08-31, now closed).
-    The `bullseye-security` suite still serves the same builds recorded
+    unfiltered `madison` entirely.
+  - bullseye's LTS ran 2024-08-15 – 2026-08-31, per the Debian LTS wiki
+    schedule.
+  - The `bullseye-security` suite still serves the same builds recorded
     here (checked directly against its `Packages.gz`, not madison), but
-    is frozen — no 5.10.y backport exists to adopt, and the 6.1.y opt-in
-    package's line gained an upstream fix only after this window closed
-    — both vulnerable, permanently, under standard Debian support.
+    is frozen.
+  - No 5.10.y backport exists to adopt, and the 6.1.y opt-in package's
+    line gained an upstream fix only after the LTS window closed — both
+    bullseye kernels are vulnerable, permanently, under standard Debian
+    support.
   - The rows' *Current kernel* values come from `madison` and the
     tracker's `<suite>-security` `repositories` entries.
 - **Proxmox VE** (fixed kernels confirmed in `~/src/proxmox/pve-kernel`
@@ -520,11 +531,16 @@ readers never need it.
     changelog 2026-08-05) — fixed.
   - PVE 8 default — `proxmox-kernel-6.8.12-40-pve` cherry-picks it (patch
     `0027-…`, changelog 2026-08-05) — fixed.
-  - PVE 9 old 6.17 (`6.17.13-21-pve`, 2026-07-28), PVE 9 old 6.14
-    (`6.14.11-9-pve`, 2026-05-15), PVE 8 opt-in 6.14 (`6.14.11-9~bpo12+1`,
-    2026-05-15), PVE 8 old 6.11 (`6.11.11-2`, 2025-03-16) — all superseded,
-    no longer updated, and not among the two defaults Proxmox patched for
-    this CVE, so none carries the fix — permanently vulnerable.
+  - PVE 9 old 6.17 (`6.17.13-21-pve`, 2026-07-28) — superseded, no
+    longer updated, no fix — permanently vulnerable.
+  - PVE 9 old 6.14 (`6.14.11-9-pve`, 2026-05-15) — superseded, no longer
+    updated, no fix — permanently vulnerable.
+  - PVE 8 opt-in 6.14 (`6.14.11-9~bpo12+1`, 2026-05-15) — no longer
+    updated, no fix — permanently vulnerable.
+  - PVE 8 old 6.11 (`6.11.11-2`, 2025-03-16) — superseded, no longer
+    updated, no fix — permanently vulnerable.
+  - None of these four is among the two defaults Proxmox patched for this
+    CVE.
 - **NixOS** (via the local nixpkgs clone at the channel revision pins
   and at the branch tips):
   - every tracked ref resolves `linux_default` to `linux_6_18` and
@@ -542,19 +558,23 @@ readers never need it.
     nix-releases bucket rather than stamped from the branch date.
 - **Rocky / RHEL family** (via the Red Hat security data API + CSAF VEX,
   OSV, and Rocky BaseOS repodata):
-  - Red Hat's hydra `affected_release` now lists **RHSA-2026:45115**
-    (RHEL 8 `kernel-0:4.18.0-553.147.1.el8_10`) with **RHSA-2026:45116**
-    (RHEL 8 NFV `kernel-rt`), **RHSA-2026:45192** (RHEL 9
-    `kernel-0:5.14.0-687.30.1.el9_8`), and **RHSA-2026:45114** (RHEL 10
-    `kernel-0:6.12.0-211.39.1.el10_2`) — all released 2026-07-24, and none
-    remain `package_state` **Affected** (RHEL 9's niche `kernel-rt`, no
-    row here, is still Affected with no RHSA). Confirmed in the CSAF
-    VEX `product_status.fixed` list. Narrower EUS/TUS/E4S streams Rocky
-    does not rebuild are also fixed: RHEL 10.0 EUS (RHSA-2026:49030,
-    `6.12.0-55.94.1.el10_0`), RHEL 8.8 TUS/E4S (RHSA-2026:47869,
-    `4.18.0-477.156.1.el8_8`), RHEL 9.4 E4S (RHSA-2026:48386,
-    `5.14.0-427.141.1.el9_4`), RHEL 9.6 EUS (RHSA-2026:49031,
-    `5.14.0-570.131.1.el9_6`). RHEL 6/7 Not affected.
+  - Red Hat's hydra `affected_release` lists **RHSA-2026:45114** (RHEL
+    10 `kernel-0:6.12.0-211.39.1.el10_2`), released 2026-07-24.
+  - **RHSA-2026:45192** (RHEL 9 `kernel-0:5.14.0-687.30.1.el9_8`),
+    released 2026-07-24.
+  - **RHSA-2026:45115** (RHEL 8 `kernel-0:4.18.0-553.147.1.el8_10`) with
+    **RHSA-2026:45116** (RHEL 8 NFV `kernel-rt`), released 2026-07-24.
+  - None of these products remains `package_state` **Affected**, except
+    RHEL 9's `kernel-rt`. That is a catch-all entry: the VEX `vendor_fix`
+    product IDs of RHSA-2026:45192, RHSA-2026:48386 and RHSA-2026:49031
+    cover the RHEL 9.8, 9.4 and 9.6 RT and NFV products.
+  - The fixes are confirmed in the CSAF VEX `product_status.fixed` list.
+  - Narrower streams Rocky does not rebuild are also fixed: RHEL 10.0
+    EUS (RHSA-2026:49030, `6.12.0-55.94.1.el10_0`).
+  - RHEL 9.6 EUS (RHSA-2026:49031, `5.14.0-570.131.1.el9_6`).
+  - RHEL 9.4 E4S (RHSA-2026:48386, `5.14.0-427.141.1.el9_4`).
+  - RHEL 8.8 TUS/E4S (RHSA-2026:47869, `4.18.0-477.156.1.el8_8`).
+  - RHEL 6/7 Not affected.
   - Rocky 8 BaseOS repodata reaches `4.18.0-553.147.1.el8_10` exactly
     (primary.xml.gz build/file epochs 2026-07-24 / 2026-07-26),
     confirming the RHSA build — fixed since 2026-07-26.
