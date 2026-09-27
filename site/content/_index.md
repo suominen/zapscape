@@ -151,148 +151,115 @@ row is vulnerable).
 
 ### Linux kernel
 
-The fix reached Linus as **v7.2-rc5** (2026-07-26) and the stable team
-backported it to the 7.1, 6.18, 6.12, and 6.6 lines on 2026-08-03 (7.1.6,
-6.18.42, 6.12.101, and 6.6.148), then to **6.1.y** on 2026-08-19 (6.1.183),
-and to **5.15.y** on 2026-08-27 (5.15.218). The **7.0.y** line reached end
-of life at 7.0.14 on 2026-06-27 without the backport; a host still on it
-is in-window and permanently vulnerable. The **7.1.y** line has since
-reached end of life too, at 7.1.13 (2026-09-02) — already fixed, so a
-host frozen there stays patched. The **5.10.y** LTS line was still
-maintained but had no fix when this tracker was archived (2026-09-15): it
-predates `is_page_fault_stale()` and carries the stale-root check in an
-older shape, so a fix there needs adaptation, unlike 6.1.y and 5.15.y
-where the backport landed.
+The fix reached mainline in **v7.2-rc5** and was backported to the 7.1,
+6.18, 6.12, 6.6, 6.1 and 5.15 lines.
 
-When verifying a tree directly, the reordered calls are in
+- **7.0.y reached end of life at 7.0.14** (2026-06-27) without the
+  backport. A host still on it stays vulnerable — move to a maintained
+  line.
+- **7.1.y is end of life** at 7.1.13. It carries the fix, but gets no
+  further updates.
+- **5.10.y had no fix** when this tracker was archived. It predates
+  `is_page_fault_stale()` and has the stale-root check in an older
+  shape, so a fix there needs adapting rather than a straight backport.
+
+To check a tree directly: the reordered calls are in
 `direct_page_fault()` in `arch/x86/kvm/mmu/mmu.c` and `FNAME(page_fault)`
 in `arch/x86/kvm/mmu/paging_tmpl.h`; the fix moves `is_page_fault_stale()`
 to after `make_mmu_pages_available()`.
 
 ### Debian
 
-Debian's `linux` is affected in every suite (the bug predates all of them);
-the security tracker's CVE-2026-64561 record drove these assessments.
-**trixie** (stable) shipped the fix as **6.12.101-1** via `trixie-security`
-under **DSA-6415-1** (2026-08-06), and **sid**/**forky** carry 7.1.6-1 or
-newer. **bookworm**'s default kernel rides 6.1.y: Debian backported the
-upstream 6.1.183 fix into **6.1.187-1** via `bookworm-security` (first seen
-2026-09-08), so the default is fixed too — no DSA has been issued for it.
-bookworm also carries a separate opt-in **`linux-6.12`** source
-package, published straight to `bookworm-security` at **6.12.101-1~deb12u1**
-(2026-08-15) under **DLA-4745-1**, which reached the fix even earlier than
-the default line.
+Every Debian suite's `linux` is in-window, since the bug predates them
+all. bookworm's opt-in 6.12 kernel is the separate `linux-6.12` source
+package in `bookworm-security`.
 
-**bullseye**'s Debian LTS window closed on **2026-08-31** — both its 5.10.y
-default and its opt-in `linux-6.1` package have dropped out of the Debian
-security tracker's coverage and out of the archive's actively-tracked suite
-set entirely. Neither will receive another Debian security update: the
-5.10.y default already had no upstream fix to adopt, and the 6.1.y opt-in
-package's line only gained one upstream (6.1.183) after this window had
-already closed. Both rows are now permanently `:x:` under standard Debian
-support; the way off is upgrading to a supported release, or, for paying
-customers, Freexian's commercial Extended LTS, which covers Debian 11
-through 2031 on a per-package subscription basis this tracker cannot
-verify. Debian keeps `/dev/kvm` owned `root:kvm` mode `0660`, so the
-unprivileged *local* vector needs `kvm`-group membership there; the
-guest-escape vector is unaffected by that.
+**bullseye (Debian 11) left LTS support on 2026-08-31.** Its 5.10
+default and its opt-in `linux-6.1` package get no further Debian
+security updates, and neither carries the fix. Upgrade to a supported
+release. Freexian's commercial Extended LTS covers Debian 11 through
+2031 per package; check with Freexian whether its kernel carries the
+fix.
+
+Debian keeps `/dev/kvm` owned `root:kvm`, mode `0660`, so the local
+vector needs `kvm`-group membership there. The guest-escape vector is
+unaffected by that.
 
 ### Proxmox VE
 
-Proxmox ships its own Proxmox-built kernels (`proxmox-kernel-*`), so
-Debian's fix status does not carry over. Proxmox cherry-picked
-`2abd5287f083` into **both** current default series ahead of the RHEL
-family: PVE 9's default 7.0 kernel (`7.0.14-9-pve`) and PVE 8's default 6.8
-kernel (`6.8.12-40-pve`), both published to `pve-no-subscription` with
-changelogs dated 2026-08-05, listing CVE-2026-64561 explicitly. Proxmox
-does not issue numbered advisories for these; the changelogs and
-support-forum threads are the public record, and `pve-no-subscription`
-receives the kernels before the enterprise repository.
+Proxmox ships its own kernels (`proxmox-kernel-*`), so Debian's status
+does not carry over. PVE 9's default `proxmox-kernel-7.0` and PVE 8's
+default `proxmox-kernel-6.8` carry a cherry-pick of `2abd5287f083`.
+Proxmox issues no numbered advisories; the kernel changelogs and the
+support-forum threads are the public record.
 
-Proxmox's superseded kernel series — PVE 9's **6.17** and **6.14**, and PVE
-8's opt-in **6.14** and old **6.11** — did not receive this fix: the
-cherry-pick went only into the two current defaults, and those older series
-(last built 2026-07-28, 2026-05-15, and 2025-03-16) are no longer updated.
-A host booted into any of them is in-window and permanently vulnerable; the
-fix is to boot the release's current default kernel.
+**Superseded series never got the fix:** PVE 9's 6.17 and 6.14, and
+PVE 8's opt-in 6.14 and old 6.11. They are no longer updated, so a host
+booted into one stays vulnerable — boot the release's default kernel.
 
 ### NixOS
 
-Every tracked ref's default `linuxPackages` is `linux_6_18`, and every
-ref's `linuxPackages_latest` alias has now moved to `linux_7_2` as well.
-Both tracks sit on fixed point releases everywhere, so all of these rows
-are fixed; they differ only in which point release they have reached.
-Kernel updates land on nixpkgs `master` first, and each channel
-publishes them once its Hydra jobset passes. A channel can therefore sit days behind `master`, and an
-unstable channel is not necessarily ahead of a release channel.  The
-`-small` channels (`nixos-unstable-small`, `nixos-26.05-small`) are
-gated on a reduced jobset and pick up kernel updates fastest.
+Every NixOS channel and branch in the table defaults to
+`linux_6_18` (`linuxPackages`), which carries the fix, and the
+`linuxPackages_latest` alias points at the fixed `linux_7_2`.
 
-The `master` and `release-26.05` rows are the git branches the fix lands
-on. They are not Hydra-gated, so they carry a kernel bump from the
-moment the commit lands — typically a day or more before a channel
-republishes it, which is what the *Fixed since* dates down the group
-show. They are development branches, not deployment targets.
+Kernel updates land on nixpkgs `master` first and reach each channel
+once its Hydra jobset passes, so a channel can sit a few days behind
+`master`. The `-small` channels (`nixos-unstable-small`,
+`nixos-26.05-small`) run a reduced jobset and pick up kernel updates
+fastest.
 
-Flake inputs map onto these directly.
-`github:NixOS/nixpkgs/nixos-unstable` tracks the `nixos-unstable`
-channel — the GitHub channel branches are updated to exactly the
-published channel pins — and a bare `github:NixOS/nixpkgs` with no ref
-follows `master`. A bare `nixpkgs` registry input resolves by default to
-`nixpkgs-unstable`, which is a separate channel aimed at Nix users on
-other operating systems rather than at NixOS, so it is not gated on the
-NixOS tests and can hold a different kernel from `nixos-unstable`.
+Which ref a flake input follows:
+
+- `github:NixOS/nixpkgs/nixos-unstable` and
+  `github:NixOS/nixpkgs/nixos-26.05` follow those channels — the GitHub
+  channel branches are updated to exactly the published channel pins.
+- A bare `github:NixOS/nixpkgs` with no ref follows `master`, and
+  `github:NixOS/nixpkgs/release-26.05` follows that branch. Both are
+  ungated development branches — they carry a kernel bump as soon as it
+  lands, often a day or more before a channel publishes it.
+- A bare `nixpkgs` registry input resolves by default to
+  the `nixpkgs-unstable` channel: a separate channel aimed at
+  Nix on other operating systems, not gated on the NixOS tests.
 
 ### Rocky Linux / RHEL family
 
-The EL family ships `/dev/kvm` **world-accessible** by default (EL8 and
-later), so on those hosts *any* local user — not just a guest — can reach
-the bug; combined with the guest-escape path this is the higher-exposure
-case. **All of RHEL 8, 9, and 10 are fixed:** Red Hat shipped
-**RHSA-2026:45115** (RHEL 8 kernel, `4.18.0-553.147.1.el8_10`) with the
-companion **RHSA-2026:45116** (`kernel-rt`), **RHSA-2026:45192** (RHEL 9
-kernel, `5.14.0-687.30.1.el9_8`), and **RHSA-2026:45114** (RHEL 10
-kernel, `6.12.0-211.39.1.el10_2`), all dated 2026-07-24 (RHEL 6/7 are Not
-affected, predating the v5.9 invariant). On RHEL 9 and 10 the
-real-time `kernel-rt` is fixed by the same advisories as the kernel.
-Red Hat has
-also fixed several narrower EUS/TUS/E4S streams Rocky does not rebuild —
-RHEL 10.0 EUS (RHSA-2026:49030, `6.12.0-55.94.1.el10_0`), RHEL 8.8
-TUS/E4S (RHSA-2026:47869, `4.18.0-477.156.1.el8_8`), RHEL 9.4 E4S
-(RHSA-2026:48386, `5.14.0-427.141.1.el9_4`), and RHEL 9.6 EUS
-(RHSA-2026:49031, `5.14.0-570.131.1.el9_6`). Rocky has rebuilt past all
-three general-stream fixes (8 and 10 on 2026-07-26, 9 on 2026-07-27),
-so **Rocky 8, 9, and 10 are all `:white_check_mark:`**. Upstream, the
-whole RHEL family, and CloudLinux are now fixed.
+**The EL family ships `/dev/kvm` world-accessible** (EL8 and later), so
+on those hosts any local user, not just a guest, can reach the bug. With
+the guest-escape path, this is the highest-exposure case.
 
-**CloudLinux** patches its own `.lve` kernel builds directly and is ahead
-of Red Hat: per its advisory, **CloudLinux 9** already ships a fixed
-`kernel-5.14.0-687.30.1.el9_8` or newer in stable, **CloudLinux 7h and 8**
-have `kernel-4.18.0-553.150.1.lve` (or newer) rolling out through the
-testing repositories, and **CloudLinux 8 LTS / 9 LTS / 10** are in
-preparation. The CloudLinux Ubuntu 22.04 kernel is delivered via Canonical,
-with a KernelCare livepatch in preparation. Oracle Linux (not tracked
-here) follows the RHEL fixes through its RHEL-compatible kernel.
+RHEL 6 and 7 are not affected: they predate the v5.9 invariant the bug
+breaks. Red Hat advisories for extended-support streams, beyond the
+current minor releases in the table:
+
+- **RHEL 10:** 10.0 E2S RHSA-2026:49030.
+- **RHEL 9:** 9.6 EUS RHSA-2026:49031; 9.4 E4S RHSA-2026:48386.
+- **RHEL 8:** 8.8 TUS/E4S RHSA-2026:47869.
+
+On RHEL 9 and 10 the real-time `kernel-rt` is fixed by the same
+advisories as the kernel; RHEL 8.10's has its own, RHSA-2026:45116.
+
+AlmaLinux, CloudLinux and Oracle Linux's Red Hat Compatible Kernel
+rebuild RHEL's kernel, so they get the fix as they rebuild Red Hat's
+advisories.
+
+**CloudLinux** also patches its own `.lve` kernels. Per its advisory,
+CloudLinux 9 ships a fixed `kernel-5.14.0-687.30.1.el9_8` or newer,
+CloudLinux 7h and 8 have `kernel-4.18.0-553.150.1.lve` or newer in
+testing, and CloudLinux 8 LTS / 9 LTS / 10 are in preparation. Its
+Ubuntu 22.04 kernel comes via Canonical, with a KernelCare livepatch in
+preparation.
 
 ### Amazon Linux
 
-Each **AL2023** kernel stream is its own row above; status is verified from
-the repodata `updateinfo.xml` (the per-CVE ALAS pages are JS-rendered and
-don't fetch headlessly). **ALAS2023-2026-2057** and **ALAS2023-2026-2058**
-(both 2026-08-17, Important) fixed the `kernel6.12` stream at
-`6.12.100-125.179` and the default `kernel` stream at `6.1.180-225.360`
-respectively, and **ALAS2023-2026-2071** (2026-08-31, Important) fixed the
-`kernel6.18` stream at `6.18.41-94.142` — all three Amazon-specific
-cherry-picks, since each build sits below its line's upstream first-fixed
-release (6.12.101, 6.1.183, and 6.18.42). All three currently supported
-AL2023 kernel streams are now fixed.
+The three AL2023 streams are the default `kernel` package (6.1 line) and
+the opt-in `kernel6.12` and `kernel6.18` packages. Each was fixed by an
+Amazon cherry-pick into a build below its line's upstream first fix, so
+judge an AL2023 kernel by its ALAS, not its version number.
 
-**AL2** (amzn2) is not tracked here: it reached end of support on
-**2026-06-30** — before this tracker existed — with no ALAS for this CVE.
-Its 5.10 and 5.15 `amazon-linux-extras` kernels are in-window and
-permanently vulnerable (the 4.14 default predates the v5.9 introduction and
-is not affected). The exit for an AL2 KVM host is migrating to AL2023 (or
-another distribution) and adopting its fixed kernel.
+**Amazon Linux 2 reached end of support on 2026-06-30** with no ALAS for
+this CVE. Its 5.10 and 5.15 `amazon-linux-extras` kernels stay
+vulnerable (the 4.14 default predates the bug) — migrate to AL2023.
 
 ## Detection
 
@@ -570,7 +537,7 @@ readers never need it.
     cover the RHEL 9.8, 9.4 and 9.6 RT and NFV products.
   - The fixes are confirmed in the CSAF VEX `product_status.fixed` list.
   - Narrower streams Rocky does not rebuild are also fixed: RHEL 10.0
-    EUS (RHSA-2026:49030, `6.12.0-55.94.1.el10_0`).
+    E2S (RHSA-2026:49030, `6.12.0-55.94.1.el10_0`).
   - RHEL 9.6 EUS (RHSA-2026:49031, `5.14.0-570.131.1.el9_6`).
   - RHEL 9.4 E4S (RHSA-2026:48386, `5.14.0-427.141.1.el9_4`).
   - RHEL 8.8 TUS/E4S (RHSA-2026:47869, `4.18.0-477.156.1.el8_8`).
