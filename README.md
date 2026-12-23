@@ -25,7 +25,7 @@ Deployment plan and current setup state live in
 
 ## Local development
 
-Requires Hugo extended (≥ 0.146.0) and Go (for Hugo Modules to fetch the
+Requires Hugo extended (≥ 0.158.0) and Go (for Hugo Modules to fetch the
 PaperMod theme).
 
 ### With Nix (recommended)
@@ -41,7 +41,7 @@ shell auto-activates whenever you `cd` into the repo.
 
 ### Without Nix
 
-Install Hugo extended ≥ 0.146.0 and Go ≥ 1.24 yourself, then:
+Install Hugo extended ≥ 0.158.0 and Go ≥ 1.24 yourself, then:
 
 ```sh
 cd site
